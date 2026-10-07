@@ -26,7 +26,7 @@ PORT ?= 1515
 .PHONY: help help-all setup draft new new-page preview serve build build-prod clean \
 	config-dump serve-legacy refresh-legacy clean-legacy check check-imports \
 	check-frontmatter check-slugs check-taxonomies check-build check-content \
-	check-links check-links-external status doctor publish push peek-post \
+	check-links check-links-external check-preview status doctor publish push peek-post \
 	list-legacy-posts migrate-dry migrate ref-init
 
 # ---- Help ----------------------------------------------------------------
@@ -37,7 +37,7 @@ help:
 	@printf '\n$(BOLD)Daily loop$(RESET)  $(DIM)setup → preview → check → live$(RESET)\n'
 	@printf '  $(BLUE)%-40s$(RESET) %s\n' 'make setup' 'first clone: hugo extended, theme, git author, gh credentials'
 	@printf '  $(BLUE)%-40s$(RESET) %s\n' 'make draft POST=my_thought' 'new bundle under content/blog/<year>/  (draft=true)'
-	@printf '  $(BLUE)%-40s$(RESET) %s\n' 'make preview' 'http://localhost:$(PORT)  drafts on, hot reload, opens browser'
+	@printf '  $(BLUE)%-40s$(RESET) %s\n' 'make preview' 'http://localhost:$(PORT)  drafts on, in-browser editor'
 	@printf '  $(DIM)%-40s$(RESET) %s\n' '# edit the markdown' 'leave draft=true until you mean to ship'
 	@printf '  $(BLUE)%-40s$(RESET) %s\n' 'make check' 'gate: imports, frontmatter, slugs, taxonomies, build, links'
 	@printf '  $(BLUE)%-40s$(RESET) %s\n' 'make publish MSG="post: my thought"' 'check + commit + push main + watch Actions'
@@ -47,7 +47,7 @@ help:
 	@printf '\n$(BOLD)Daily$(RESET)\n'
 	@printf '  $(BLUE)%-16s$(RESET) %s  $(DIM)hugo + theme + git author + gh auth setup-git$(RESET)\n' 'setup' 'one-shot machine bootstrap'
 	@printf '  $(BLUE)%-16s$(RESET) %s\n' 'draft' 'make draft POST=slug'
-	@printf '  $(BLUE)%-16s$(RESET) %s  $(DIM)hugo server -D --navigateToChanged --port $(PORT) --openBrowser$(RESET)\n' 'preview' 'localhost:$(PORT) including drafts'
+	@printf '  $(BLUE)%-16s$(RESET) %s  $(DIM)hugo -D on :$(PORT), edit-in-page via 127.0.0.1:1516$(RESET)\n' 'preview' 'localhost:$(PORT) including drafts'
 	@printf '  $(BLUE)%-16s$(RESET) %s  $(DIM)tools/check_*.py + hugo --minify$(RESET)\n' 'check' 'must pass before any push'
 	@printf '  $(BLUE)%-16s$(RESET) %s\n' 'status' 'you-are-here + suggested next command'
 	@printf '  $(BLUE)%-16s$(RESET) %s\n' 'doctor' 'prereqs (hugo / submodule / identity / gh)'
@@ -83,10 +83,10 @@ new: ## Same as draft. Usage: make new POST=my_thought (underscores preferred)
 preview: ## Dev server with drafts (localhost:$(PORT)). Alias: serve
 	@$(MAKE) --no-print-directory serve
 
-serve: ## Same as preview — hugo server -D --navigateToChanged --port $(PORT) --openBrowser
-	hugo server -D --navigateToChanged --port $(PORT) --openBrowser
+serve: ## Same as preview — hugo -D on $(PORT), editor helper on 127.0.0.1:1516
+	@./tools/preview.sh $(PORT)
 
-check: check-imports check-frontmatter check-slugs check-taxonomies check-build check-content check-links ## Pre-push gate (run this before push / publish)
+check: check-imports check-preview check-frontmatter check-slugs check-taxonomies check-build check-content check-links ## Pre-push gate (run this before push / publish)
 	@echo ""
 	@echo "$(GREEN)All checks passed.$(RESET)  $(DIM)next: make push   or   make publish MSG=\"…\"$(RESET)"
 
@@ -155,6 +155,9 @@ clean-legacy: ## Remove the _legacy/ worktree
 
 check-imports: ## Flag unused imports in tools/ (catches accidental third-party deps)
 	@python3 tools/check_imports.py
+
+check-preview: ## Preview editor helper (path safety, loopback API)
+	@python3 tools/test_preview_admin.py
 
 check-frontmatter: ## Validate every post's front matter (no build needed)
 	@python3 tools/check_frontmatter.py

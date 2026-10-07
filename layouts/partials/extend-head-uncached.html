@@ -1,0 +1,8 @@
+{{ if hugo.IsServer }}
+  {{ $port := os.Getenv "HUGO_PREVIEW_ADMIN_PORT" | default "1516" }}
+  <meta name="preview-admin" content="http://127.0.0.1:{{ $port }}">
+  {{ with .File }}
+    <meta name="preview-file" content="{{ .Path }}">
+  {{ end }}
+  <script src="http://127.0.0.1:{{ $port }}/preview.js" defer></script>
+{{ end }}
