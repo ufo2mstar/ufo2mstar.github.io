@@ -2,8 +2,9 @@
 """Localhost helper for `make preview`.
 
 Hugo's server only reads the repo. This process binds 127.0.0.1 and
-writes content markdown back when the in-browser editor saves. A later
-slice on the same port serves the publisher page's git calls.
+writes content markdown back when the in-browser editor saves. The same
+port answers the /admin/ publisher page: status against origin/main,
+commit, fast-forward pull, and push of main after make check.
 
 The browser page is on the Hugo port and this process is on another, so
 mutations require a custom header. That forces a CORS preflight, and the
@@ -16,7 +17,9 @@ import argparse
 import json
 import os
 import pathlib
+import subprocess
 import sys
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -24,10 +27,16 @@ MAX_BYTES = 1_500_000
 HEADER = "X-Blog-Preview"
 
 
+WANT_NAME = "ufo2mstar"
+WANT_EMAIL = "ufo2mstar@gmail.com"
+WORKFLOW = "Deploy Hugo site to Pages"
+
+
 class HttpError(Exception):
-    def __init__(self, message: str, status: int = 400):
+    def __init__(self, message: str, status: int = 400, log: str = ""):
         super().__init__(message)
         self.status = status
+        self.log = log
 
 
 def content_file(root: pathlib.Path, rel: str) -> pathlib.Path:
@@ -64,11 +73,212 @@ def write_page(root: pathlib.Path, rel: str, text: str) -> None:
     os.replace(tmp, path)
 
 
+def git(root: pathlib.Path, args: list[str], timeout: int = 30) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["git", *args],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        check=False,
+    )
+
+
+def git_text(root: pathlib.Path, args: list[str], timeout: int = 30) -> str:
+    result = git(root, args, timeout)
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout or "git failed").strip()
+        raise HttpError(detail, 500)
+    return result.stdout.strip()
+
+
+def author_identity(root: pathlib.Path) -> tuple[bool, str]:
+    name = git(root, ["config", "user.name"]).stdout.strip()
+    email = git(root, ["config", "user.email"]).stdout.strip()
+    return (name == WANT_NAME and email == WANT_EMAIL, f"{name} <{email}>")
+
+
+def dirty_files(root: pathlib.Path) -> list[dict]:
+    result = subprocess.run(
+        ["git", "status", "--porcelain=v1", "-z"],
+        cwd=root,
+        capture_output=True,
+        timeout=30,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise HttpError(result.stderr.decode() or "git status failed", 500)
+    parts = result.stdout.split(b"\0")
+    entries: list[dict] = []
+    index = 0
+    while index < len(parts):
+        item = parts[index]
+        index += 1
+        if not item:
+            continue
+        status = item[:2].decode()
+        path = item[3:].decode()
+        if status[:1] in "RC":
+            path = parts[index].decode()
+            index += 1
+        entries.append({"status": status, "path": path})
+    return entries
+
+
+def overview(root: pathlib.Path) -> dict:
+    branch = git_text(root, ["branch", "--show-current"])
+    head = git_text(root, ["rev-parse", "HEAD"])
+    subject = git_text(root, ["log", "-1", "--format=%s"])
+    origin = git(root, ["rev-parse", "--verify", "--quiet", "origin/main"])
+    ahead = behind = None
+    origin_main = None
+    if origin.returncode == 0:
+        sha = origin.stdout.strip()
+        behind_s, ahead_s = git_text(root, ["rev-list", "--left-right", "--count", "origin/main...HEAD"]).split()
+        behind, ahead = int(behind_s), int(ahead_s)
+        origin_main = {
+            "sha": sha,
+            "subject": git_text(root, ["log", "-1", "--format=%s", "origin/main"]),
+        }
+    ok, ident = author_identity(root)
+    dirty = dirty_files(root)
+    if origin_main is None:
+        sync = "no_upstream"
+    elif ahead and behind:
+        sync = "diverged"
+    elif dirty:
+        sync = "dirty"
+    elif behind:
+        sync = "behind"
+    elif ahead:
+        sync = "ahead"
+    else:
+        sync = "in_sync"
+    return {
+        "branch": branch,
+        "head": {"sha": head, "subject": subject},
+        "origin_main": origin_main,
+        "ahead": ahead,
+        "behind": behind,
+        "sync": sync,
+        "dirty": dirty,
+        "author_ok": ok,
+        "author": ident,
+    }
+
+
+def fetch_origin(root: pathlib.Path) -> dict:
+    result = git(root, ["fetch", "origin"], timeout=60)
+    if result.returncode != 0:
+        raise HttpError((result.stderr or "fetch failed").strip(), 502)
+    return overview(root)
+
+
+def commit_files(root: pathlib.Path, message: str, paths: list) -> dict:
+    if not isinstance(message, str) or not message.strip():
+        raise HttpError("commit message is required")
+    ok, ident = author_identity(root)
+    if not ok:
+        raise HttpError(f"git author is {ident}. Run make setup so commits stay ufo2mstar.", 409)
+    if not isinstance(paths, list) or not paths:
+        raise HttpError("pick at least one file")
+    current = {item["path"] for item in dirty_files(root)}
+    chosen: list[str] = []
+    for path in paths:
+        if not isinstance(path, str) or path not in current:
+            raise HttpError(f"not an uncommitted file: {path}")
+        if ".." in pathlib.PurePosixPath(path).parts or path.startswith(("/", "\\")):
+            raise HttpError(f"not an uncommitted file: {path}")
+        chosen.append(path)
+    message = message.strip()
+    added = git(root, ["add", "--", *chosen])
+    if added.returncode != 0:
+        raise HttpError((added.stderr or "git add failed").strip(), 500)
+    committed = git(root, ["commit", "-m", message, "--", *chosen])
+    if committed.returncode != 0:
+        detail = (committed.stderr or committed.stdout or "commit failed").strip()
+        raise HttpError(detail, 500)
+    state = overview(root)
+    state["committed"] = True
+    return state
+
+
+def push_main(root: pathlib.Path, run=subprocess.run) -> dict:
+    state = overview(root)
+    if state["branch"] != "main":
+        label = state["branch"] or "a detached commit"
+        raise HttpError(f"On {label}. This page only pushes main.", 409)
+    if state["dirty"]:
+        raise HttpError("Commit the listed files before pushing.", 409)
+    if state["origin_main"] is None:
+        raise HttpError("origin/main is not available. Fetch first.", 409)
+    if state["behind"]:
+        raise HttpError("origin/main has commits this checkout does not. Pull first.", 409)
+    if not state["ahead"]:
+        return {"ok": True, "pushed": False, "output": "Already in sync with origin/main.", "status": state}
+    check = run(["make", "check"], cwd=root, capture_output=True, text=True, timeout=300)
+    log = (check.stdout or "") + (check.stderr or "")
+    if check.returncode != 0:
+        raise HttpError("make check failed", 422, log)
+    pushed = run(["git", "push", "origin", "main"], cwd=root, capture_output=True, text=True, timeout=120)
+    output = (pushed.stdout or "") + (pushed.stderr or "")
+    if pushed.returncode != 0:
+        raise HttpError(output.strip() or "push failed", 502, log)
+    return {"ok": True, "pushed": True, "output": output, "check": log, "status": overview(root)}
+
+
+def pull_main(root: pathlib.Path) -> dict:
+    state = overview(root)
+    if state["branch"] != "main":
+        raise HttpError("This page only pulls main.", 409)
+    if state["dirty"]:
+        raise HttpError("Commit or set aside changes before pulling.", 409)
+    if state["origin_main"] is None:
+        raise HttpError("origin/main is not available. Fetch first.", 409)
+    if state["ahead"] and state["behind"]:
+        raise HttpError("Local main and origin/main have diverged. Fix that in a terminal.", 409)
+    if not state["behind"]:
+        return {"ok": True, "pulled": False, "output": "Nothing to pull.", "status": state}
+    result = git(root, ["pull", "--ff-only", "origin", "main"], timeout=120)
+    output = (result.stdout or "") + (result.stderr or "")
+    if result.returncode != 0:
+        raise HttpError(output.strip() or "pull failed", 502)
+    return {"ok": True, "pulled": True, "output": output, "status": overview(root)}
+
+
+def action_runs(root: pathlib.Path) -> dict:
+    result = subprocess.run(
+        [
+            "gh", "run", "list",
+            "--workflow", WORKFLOW,
+            "--limit", "8",
+            "--json", "databaseId,status,conclusion,headSha,displayTitle,url,createdAt,event,headBranch",
+        ],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise HttpError((result.stderr or result.stdout or "gh failed").strip(), 502)
+    try:
+        runs = json.loads(result.stdout or "[]")
+    except json.JSONDecodeError as exc:
+        raise HttpError("gh returned unexpected output", 502) from exc
+    return {"runs": runs}
+
+
 def make_handler(root: pathlib.Path, hugo_port: int, assets: pathlib.Path):
     allowed = {
         f"http://127.0.0.1:{hugo_port}",
         f"http://localhost:{hugo_port}",
     }
+    busy = threading.Lock()
+
+    def hold() -> None:
+        if not busy.acquire(blocking=False):
+            raise HttpError("a publish action is running", 409)
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, fmt: str, *args) -> None:
@@ -103,15 +313,15 @@ def make_handler(root: pathlib.Path, hugo_port: int, assets: pathlib.Path):
             return True
 
         def _read_json(self) -> dict:
-            ctype = self.headers.get("Content-Type", "")
-            if not ctype.startswith("application/json"):
-                raise HttpError("content type must be application/json")
             length = int(self.headers.get("Content-Length", "0") or "0")
             if length < 0 or length > MAX_BYTES + 4096:
                 raise HttpError("body is too large", 413)
-            raw = self.rfile.read(length)
+            raw = self.rfile.read(length) if length else b""
+            ctype = self.headers.get("Content-Type", "")
+            if not ctype.startswith("application/json"):
+                raise HttpError("content type must be application/json")
             try:
-                data = json.loads(raw.decode("utf-8"))
+                data = json.loads(raw.decode("utf-8")) if raw else {}
             except (UnicodeDecodeError, json.JSONDecodeError) as exc:
                 raise HttpError("body must be json") from exc
             if not isinstance(data, dict):
@@ -129,11 +339,17 @@ def make_handler(root: pathlib.Path, hugo_port: int, assets: pathlib.Path):
                 self.send_header("Vary", "Origin")
             self.end_headers()
 
+        def _fail(self, exc: HttpError) -> None:
+            body = {"error": str(exc)}
+            if exc.log:
+                body["log"] = exc.log
+            self._json(exc.status, body)
+
         def do_GET(self) -> None:  # noqa: N802
             try:
                 self._get()
             except HttpError as exc:
-                self._json(exc.status, {"error": str(exc)})
+                self._fail(exc)
 
         def _get(self) -> None:
             parsed = urlparse(self.path)
@@ -144,11 +360,19 @@ def make_handler(root: pathlib.Path, hugo_port: int, assets: pathlib.Path):
                 body = (assets / "preview.js").read_bytes()
                 self._send(200, body, "text/javascript; charset=utf-8")
                 return
+            if not self._guard():
+                return
             if parsed.path == "/api/file":
-                if not self._guard():
-                    return
                 rel = parse_qs(parsed.query).get("path", [""])[0]
                 self._json(200, {"path": rel, "text": read_page(root, rel)})
+                return
+            if parsed.path == "/api/status":
+                payload = overview(root)
+                payload["busy"] = busy.locked()
+                self._json(200, payload)
+                return
+            if parsed.path == "/api/actions":
+                self._json(200, action_runs(root))
                 return
             self._json(404, {"error": "not found"})
 
@@ -156,19 +380,31 @@ def make_handler(root: pathlib.Path, hugo_port: int, assets: pathlib.Path):
             try:
                 self._post()
             except HttpError as exc:
-                self._json(exc.status, {"error": str(exc)})
+                self._fail(exc)
 
         def _post(self) -> None:
             parsed = urlparse(self.path)
-            if parsed.path != "/api/file":
-                self._json(404, {"error": "not found"})
-                return
+            data = self._read_json()
             if not self._guard():
                 return
-            data = self._read_json()
-            rel = data.get("path", "")
-            write_page(root, rel, data.get("text"))
-            self._json(200, {"ok": True, "path": rel})
+            if parsed.path not in ("/api/file", "/api/fetch", "/api/commit", "/api/push", "/api/pull"):
+                self._json(404, {"error": "not found"})
+                return
+            hold()
+            try:
+                if parsed.path == "/api/file":
+                    write_page(root, data.get("path", ""), data.get("text"))
+                    self._json(200, {"ok": True, "path": data.get("path", "")})
+                elif parsed.path == "/api/fetch":
+                    self._json(200, fetch_origin(root))
+                elif parsed.path == "/api/commit":
+                    self._json(200, commit_files(root, data.get("message", ""), data.get("paths", [])))
+                elif parsed.path == "/api/push":
+                    self._json(200, push_main(root))
+                else:
+                    self._json(200, pull_main(root))
+            finally:
+                busy.release()
 
     return Handler
 

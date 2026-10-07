@@ -13,7 +13,7 @@
   style.textContent = [
     ".pv-bar{position:fixed;right:16px;bottom:16px;z-index:80;display:flex;gap:8px}",
     ".pv-btn,.pv-save{border:0;border-radius:999px;padding:8px 14px;font:600 14px/1.2 system-ui,sans-serif;cursor:pointer}",
-    ".pv-btn{background:#111;color:#fff}",
+    ".pv-btn{background:#111;color:#fff;text-decoration:none;display:inline-block}",
     "html.dark .pv-btn{background:#f4f4f5;color:#111}",
     ".pv-panel{position:fixed;top:0;right:0;z-index:90;width:min(720px,100vw);height:100vh;",
     "display:flex;flex-direction:column;background:#fff;color:#111;",
@@ -25,10 +25,25 @@
     "font:15px/1.5 ui-monospace,monospace;background:transparent;color:inherit}",
     ".pv-text:focus{outline:none}",
     ".pv-save{background:#2563eb;color:#fff}",
-    ".pv-save:disabled{opacity:.5;cursor:default}",
+    ".pv-btn:disabled,.pv-save:disabled{opacity:.5;cursor:default}",
     ".pv-note{font:13px/1.3 system-ui,sans-serif;opacity:.75}",
     ".pv-toast{position:fixed;left:16px;bottom:16px;z-index:80;background:#111;color:#fff;",
     "padding:8px 12px;border-radius:8px;font:14px/1.3 system-ui,sans-serif}",
+    ".pv-pub{display:flex;flex-direction:column;gap:16px;margin-top:12px}",
+    ".pv-card{border:1px solid #e4e4e7;border-radius:12px;padding:14px}",
+    "html.dark .pv-card{border-color:#3f3f46}",
+    ".pv-card h2{margin:0 0 8px;font:600 16px/1.3 system-ui,sans-serif}",
+    ".pv-muted{font:14px/1.45 system-ui,sans-serif;opacity:.75}",
+    ".pv-sha{font:12px/1.4 ui-monospace,monospace}",
+    ".pv-files{list-style:none;padding:0;margin:8px 0}",
+    ".pv-files li{margin:4px 0;font:13px/1.4 ui-monospace,monospace}",
+    ".pv-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}",
+    ".pv-msg{flex:1;min-width:200px;padding:8px 10px;border-radius:8px;border:1px solid #d4d4d8;",
+    "font:14px/1.3 system-ui,sans-serif;background:transparent;color:inherit}",
+    ".pv-log{max-height:240px;overflow:auto;white-space:pre-wrap;font:12px/1.4 ui-monospace,monospace}",
+    ".pv-runs{list-style:none;padding:0;margin:0}",
+    ".pv-runs li{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin:8px 0;font:14px/1.4 system-ui,sans-serif}",
+    ".pv-ok{color:#15803d}.pv-bad{color:#b91c1c}.pv-wait{color:#a16207}",
     "@media print{.pv-bar,.pv-panel,.pv-toast{display:none!important}}",
   ].join("");
   document.head.appendChild(style);
@@ -43,10 +58,18 @@
     setTimeout(function () { toast.remove(); }, 2500);
   }
 
-  if (!file) return;
-
   var bar = document.createElement("div");
   bar.className = "pv-bar";
+  var publisher = document.createElement("a");
+  publisher.className = "pv-btn";
+  publisher.href = "/admin/";
+  publisher.textContent = "Publisher";
+  bar.appendChild(publisher);
+  if (!file) {
+    document.body.appendChild(bar);
+    mountPublisher(base);
+    return;
+  }
   var edit = document.createElement("button");
   edit.type = "button";
   edit.className = "pv-btn";
@@ -148,4 +171,229 @@
     event.preventDefault();
     event.returnValue = "";
   });
+  mountPublisher(base);
 })();
+
+function mountPublisher(base) {
+  var root = document.getElementById("publish-root");
+  if (!root) return;
+  root.innerHTML =
+    '<div class="pv-pub">' +
+    '<section class="pv-card"><h2>This checkout</h2><p class="pv-sync pv-muted">Loading…</p>' +
+    '<p class="pv-sha pv-local"></p><p class="pv-sha pv-origin"></p>' +
+    '<div class="pv-row"><button type="button" class="pv-btn pv-fetch">Fetch origin</button></div></section>' +
+    '<section class="pv-card"><h2>Uncommitted files</h2><ul class="pv-files"></ul>' +
+    '<div class="pv-row"><input class="pv-msg" placeholder="Commit message">' +
+    '<button type="button" class="pv-btn pv-commit">Commit</button></div></section>' +
+    '<section class="pv-card"><h2>Sync with origin/main</h2><p class="pv-sync-note pv-muted"></p>' +
+    '<div class="pv-row"><button type="button" class="pv-btn pv-pull">Pull</button>' +
+    '<button type="button" class="pv-save pv-push">Push</button></div>' +
+    '<pre class="pv-log" hidden></pre></section>' +
+    '<section class="pv-card"><h2>GitHub Actions</h2><p class="pv-muted">Deploy Hugo site to Pages</p>' +
+    '<ul class="pv-runs"></ul></section></div>';
+
+  var syncEl = root.querySelector(".pv-sync");
+  var localEl = root.querySelector(".pv-local");
+  var originEl = root.querySelector(".pv-origin");
+  var filesEl = root.querySelector(".pv-files");
+  var messageEl = root.querySelector(".pv-msg");
+  var noteEl = root.querySelector(".pv-sync-note");
+  var logEl = root.querySelector(".pv-log");
+  var runsEl = root.querySelector(".pv-runs");
+  var buttons = {
+    fetch: root.querySelector(".pv-fetch"),
+    commit: root.querySelector(".pv-commit"),
+    pull: root.querySelector(".pv-pull"),
+    push: root.querySelector(".pv-push"),
+  };
+  var state = null;
+  var busy = false;
+
+  function headers() {
+    return { "Content-Type": "application/json", "X-Blog-Preview": "1" };
+  }
+
+  function short(sha) {
+    return sha ? sha.slice(0, 7) : "";
+  }
+
+  function setBusy(on) {
+    busy = on;
+    Object.keys(buttons).forEach(function (key) { buttons[key].disabled = on; });
+    if (!on && state) applyState(state);
+  }
+
+  function applyState(next) {
+    state = next;
+    var ahead = next.ahead || 0;
+    var behind = next.behind || 0;
+    if (next.sync === "no_upstream") {
+      syncEl.textContent = "No origin/main yet. Fetch to see how far this checkout is.";
+    } else if (next.sync === "diverged") {
+      syncEl.textContent = "Diverged. Local main is " + ahead + " ahead and " + behind + " behind origin/main.";
+    } else if (next.sync === "in_sync" && !next.dirty.length) {
+      syncEl.textContent = "In sync with origin/main.";
+    } else {
+      syncEl.textContent = "Local main is " + ahead + " ahead and " + behind + " behind origin/main.";
+    }
+    localEl.textContent = "local " + short(next.head.sha) + "  " + next.head.subject;
+    originEl.textContent = next.origin_main
+      ? "origin/main " + short(next.origin_main.sha) + "  " + next.origin_main.subject
+      : "origin/main unknown";
+    filesEl.innerHTML = "";
+    if (!next.dirty.length) {
+      var empty = document.createElement("li");
+      empty.textContent = "Working tree clean.";
+      filesEl.appendChild(empty);
+    }
+    next.dirty.forEach(function (item) {
+      var li = document.createElement("li");
+      var box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = true;
+      box.value = item.path;
+      li.appendChild(box);
+      li.appendChild(document.createTextNode(" " + item.status + " " + item.path));
+      filesEl.appendChild(li);
+    });
+    var onMain = next.branch === "main";
+    var clean = !next.dirty.length;
+    buttons.commit.disabled = busy || !next.author_ok || !next.dirty.length;
+    buttons.pull.disabled = busy || !onMain || !clean || !(behind > 0) || ahead > 0;
+    buttons.push.disabled = busy || !onMain || !clean || !(ahead > 0) || behind > 0 || !next.origin_main;
+    if (!next.author_ok) {
+      noteEl.textContent = "Git author is " + next.author + ". Run make setup before committing.";
+    } else if (!onMain) {
+      noteEl.textContent = "On " + (next.branch || "a detached commit") + ". Push and pull here only run on main.";
+    } else if (next.sync === "diverged") {
+      noteEl.textContent = "Fix the divergence in a terminal. This page will not force-push.";
+    } else {
+      noteEl.textContent = "Push runs make check, then git push origin main. The live site updates when Actions finishes.";
+    }
+  }
+
+  function showLog(text) {
+    logEl.hidden = !text;
+    logEl.textContent = text || "";
+  }
+
+  async function call(path, options) {
+    var res = await fetch(base + path, options);
+    var data = {};
+    try { data = await res.json(); } catch (err) { data = { error: "bad response" }; }
+    if (!res.ok) {
+      var error = new Error(data.error || "request failed");
+      error.log = data.log || "";
+      throw error;
+    }
+    return data;
+  }
+
+  async function loadStatus() {
+    applyState(await call("/api/status", { headers: headers() }));
+  }
+
+  async function loadActions() {
+    try {
+      var data = await call("/api/actions", { headers: headers() });
+    } catch (err) {
+      runsEl.innerHTML = "";
+      var li = document.createElement("li");
+      li.textContent = err.message;
+      runsEl.appendChild(li);
+      return;
+    }
+    runsEl.innerHTML = "";
+    if (!data.runs.length) {
+      var empty = document.createElement("li");
+      empty.textContent = "No deploy runs found.";
+      runsEl.appendChild(empty);
+      return;
+    }
+    data.runs.forEach(function (run) {
+      var li = document.createElement("li");
+      var mark = document.createElement("span");
+      var label = run.status === "completed" ? (run.conclusion || "completed") : run.status;
+      mark.textContent = label;
+      mark.className = label === "success" ? "pv-ok" : (label === "failure" ? "pv-bad" : "pv-wait");
+      var link = document.createElement("a");
+      link.href = run.url;
+      link.textContent = run.displayTitle || short(run.headSha);
+      link.target = "_blank";
+      link.rel = "noopener";
+      li.appendChild(mark);
+      li.appendChild(link);
+      li.appendChild(document.createTextNode(short(run.headSha) + "  " + (run.createdAt || "").replace("T", " ").slice(0, 16)));
+      runsEl.appendChild(li);
+    });
+  }
+
+  buttons.fetch.addEventListener("click", async function () {
+    setBusy(true);
+    showLog("");
+    try {
+      applyState(await call("/api/fetch", { method: "POST", headers: headers(), body: "{}" }));
+    } catch (err) {
+      syncEl.textContent = err.message;
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  buttons.commit.addEventListener("click", async function () {
+    var paths = Array.prototype.map.call(filesEl.querySelectorAll("input:checked"), function (box) {
+      return box.value;
+    });
+    setBusy(true);
+    showLog("");
+    try {
+      applyState(await call("/api/commit", {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({ message: messageEl.value, paths: paths }),
+      }));
+      messageEl.value = "";
+    } catch (err) {
+      noteEl.textContent = err.message;
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  buttons.push.addEventListener("click", async function () {
+    setBusy(true);
+    showLog("Running make check…");
+    try {
+      var data = await call("/api/push", { method: "POST", headers: headers(), body: "{}" });
+      showLog((data.check || "") + (data.output || ""));
+      if (data.status) applyState(data.status);
+      loadActions();
+    } catch (err) {
+      showLog(err.log || err.message);
+      noteEl.textContent = err.message;
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  buttons.pull.addEventListener("click", async function () {
+    setBusy(true);
+    showLog("");
+    try {
+      var data = await call("/api/pull", { method: "POST", headers: headers(), body: "{}" });
+      showLog(data.output || "");
+      if (data.status) applyState(data.status);
+    } catch (err) {
+      noteEl.textContent = err.message;
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  loadStatus().catch(function (err) { syncEl.textContent = err.message; });
+  loadActions();
+  call("/api/fetch", { method: "POST", headers: headers(), body: "{}" })
+    .then(applyState)
+    .catch(function (err) { originEl.textContent = err.message; });
+  setInterval(loadActions, 20000);
+}

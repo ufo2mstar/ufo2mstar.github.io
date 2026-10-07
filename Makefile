@@ -37,7 +37,7 @@ help:
 	@printf '\n$(BOLD)Daily loop$(RESET)  $(DIM)setup → preview → check → live$(RESET)\n'
 	@printf '  $(BLUE)%-40s$(RESET) %s\n' 'make setup' 'first clone: hugo extended, theme, git author, gh credentials'
 	@printf '  $(BLUE)%-40s$(RESET) %s\n' 'make draft POST=my_thought' 'new bundle under content/blog/<year>/  (draft=true)'
-	@printf '  $(BLUE)%-40s$(RESET) %s\n' 'make preview' 'http://localhost:$(PORT)  drafts on, in-browser editor'
+	@printf '  $(BLUE)%-40s$(RESET) %s\n' 'make preview' 'http://localhost:$(PORT)  editor on the page, publisher at /admin/'
 	@printf '  $(DIM)%-40s$(RESET) %s\n' '# edit the markdown' 'leave draft=true until you mean to ship'
 	@printf '  $(BLUE)%-40s$(RESET) %s\n' 'make check' 'gate: imports, frontmatter, slugs, taxonomies, build, links'
 	@printf '  $(BLUE)%-40s$(RESET) %s\n' 'make publish MSG="post: my thought"' 'check + commit + push main + watch Actions'
