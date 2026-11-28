@@ -59,7 +59,7 @@ The shift is in where trust comes from. It used to be: I trust the AI's output b
 
 The other kind: I trust it because a machine that reads every single line stands between generation and landing. The test is unbothered by how confident the prose sounds. The drift checker doesn't care that the plan *says* done. Correctness stops being something a human certifies by vibes and becomes something the system holds itself to.
 
-That's the relief of it. And, honestly, the rigor of it too - the machine is a harsher reviewer than I am at midnight, and it never gets tired. I'll take the harsh reviewer. (This same thread is why I've been chewing on <a href="/blog/2026/06/13/what-tests-should-guard/">what tests should actually guard</a> - a test that just agrees with the code proves nothing; the interesting tests are the ones pinning down a promise.)
+That's the relief of it. And, honestly, the rigor of it too - the machine is a harsher reviewer than I am at midnight, and it never gets tired. I'll take the harsh reviewer. (This same thread is why I've been chewing on <a href="/blog/2026/06/13/what_tests_should_guard/">what tests should actually guard</a> - a test that just agrees with the code proves nothing; the interesting tests are the ones pinning down a promise.)
 
-<!-- TODO(naren): the cross-link to "what tests should guard" points at /blog/2026/06/13/what-tests-should-guard/ - that post is still a draft and its folder still uses dashes. Confirm its final slug/date before publishing this one, or the link 404s. -->
+<!-- TODO(naren): the cross-link to What Should Tests Guard is /blog/2026/06/13/what_tests_should_guard/; that post is still a draft. -->
 Let the model be brilliant and fuzzy at the edge. Keep the deciding in code. Bank it.
