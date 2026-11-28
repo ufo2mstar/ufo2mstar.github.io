@@ -61,7 +61,8 @@
     ".pv-pub{display:flex;flex-direction:column;gap:16px;margin-top:12px}",
     ".pv-card{border:1px solid #e4e4e7;border-radius:12px;padding:14px}",
     "html.dark .pv-card{border-color:#3f3f46}",
-    ".pv-card h2{margin:0 0 8px;font:600 16px/1.3 system-ui,sans-serif}",
+    ".pv-card h2,.pv-card summary{margin:0 0 8px;font:600 16px/1.3 system-ui,sans-serif;cursor:pointer}",
+    ".pv-card p{margin:0 0 8px}",
     ".pv-muted{font:14px/1.45 system-ui,sans-serif;opacity:.75}",
     ".pv-sha{font:12px/1.4 ui-monospace,monospace}",
     ".pv-files{list-style:none;padding:0;margin:8px 0}",
@@ -101,7 +102,7 @@
     var publisher = document.createElement("a");
     publisher.className = "pv-btn";
     publisher.href = "/admin/";
-    publisher.textContent = "Publisher";
+    publisher.textContent = "Publish";
     bar.appendChild(publisher);
   }
   if (!file) {
@@ -229,18 +230,24 @@ function mountPublisher(base) {
   if (!root) return;
   root.innerHTML =
     '<div class="pv-pub">' +
-    '<section class="pv-card"><h2>This checkout</h2><p class="pv-sync pv-muted">Loading…</p>' +
-    '<p class="pv-sha pv-local"></p><p class="pv-sha pv-origin"></p>' +
-    '<div class="pv-row"><button type="button" class="pv-btn pv-fetch">Fetch origin</button></div></section>' +
-    '<section class="pv-card"><h2>Uncommitted files</h2><ul class="pv-files"></ul>' +
-    '<div class="pv-row"><input class="pv-msg" placeholder="Commit message">' +
+    '<section class="pv-card"><h2>Next</h2><p class="pv-sync">Loading…</p>' +
+    '<p class="pv-sync-note pv-muted"></p></section>' +
+    '<section class="pv-card"><h2>1. Commit saved files</h2>' +
+    '<p class="pv-muted">Checked files go in the commit. Untracked files start unchecked, so a draft does not ship by accident.</p>' +
+    '<ul class="pv-files"></ul>' +
+    '<div class="pv-row"><input class="pv-msg" placeholder="post: my thought">' +
     '<button type="button" class="pv-btn pv-commit">Commit</button></div></section>' +
-    '<section class="pv-card"><h2>Sync with origin/main</h2><p class="pv-sync-note pv-muted"></p>' +
-    '<div class="pv-row"><button type="button" class="pv-btn pv-pull">Pull</button>' +
-    '<button type="button" class="pv-save pv-push">Push</button></div>' +
+    '<section class="pv-card"><h2>2. Publish</h2>' +
+    '<p class="pv-muted">Publish runs make check, then git push origin main. Update laptop only if GitHub is ahead and this tree is clean.</p>' +
+    '<div class="pv-row"><button type="button" class="pv-btn pv-pull">Update laptop</button>' +
+    '<button type="button" class="pv-save pv-push">Publish</button></div>' +
     '<pre class="pv-log" hidden></pre></section>' +
-    '<section class="pv-card"><h2>GitHub Actions</h2><p class="pv-muted">Deploy Hugo site to Pages</p>' +
-    '<ul class="pv-runs"></ul></section></div>';
+    '<section class="pv-card"><h2>3. Deploy</h2>' +
+    '<p class="pv-muted">Green means the live site has this commit.</p>' +
+    '<ul class="pv-runs"></ul></section>' +
+    '<details class="pv-card"><summary>Where this laptop is</summary>' +
+    '<p class="pv-sha pv-local"></p><p class="pv-sha pv-origin"></p>' +
+    '<div class="pv-row"><button type="button" class="pv-btn pv-fetch">Check GitHub again</button></div></details></div>';
 
   var syncEl = root.querySelector(".pv-sync");
   var localEl = root.querySelector(".pv-local");
@@ -277,14 +284,22 @@ function mountPublisher(base) {
     state = next;
     var ahead = next.ahead || 0;
     var behind = next.behind || 0;
-    if (next.sync === "no_upstream") {
-      syncEl.textContent = "No origin/main yet. Fetch to see how far this checkout is.";
+    if (!next.author_ok) {
+      syncEl.textContent = "Git author is " + next.author + ". Run make setup before committing.";
+    } else if (next.branch !== "main") {
+      syncEl.textContent = "On " + (next.branch || "a detached commit") + ". This page only publishes main.";
+    } else if (next.sync === "no_upstream") {
+      syncEl.textContent = "No GitHub main yet. Check GitHub again, then commit.";
     } else if (next.sync === "diverged") {
-      syncEl.textContent = "Diverged. Local main is " + ahead + " ahead and " + behind + " behind origin/main.";
-    } else if (next.sync === "in_sync" && !next.dirty.length) {
-      syncEl.textContent = "In sync with origin/main.";
+      syncEl.textContent = "This laptop and the live site diverged. Fix that in a terminal. This page will not force-push.";
+    } else if (next.dirty.length) {
+      syncEl.textContent = "Commit the files you want to ship. Publish stays off until the working tree is clean.";
+    } else if (behind && !ahead) {
+      syncEl.textContent = "The live site has commits this laptop does not. Update the laptop, then publish if you still have something to send.";
+    } else if (ahead) {
+      syncEl.textContent = "Ready. Publish runs make check, then sends " + ahead + " commit" + (ahead === 1 ? "" : "s") + " to the live site.";
     } else {
-      syncEl.textContent = "Local main is " + ahead + " ahead and " + behind + " behind origin/main.";
+      syncEl.textContent = "Nothing waiting. The live site already has this commit.";
     }
     localEl.textContent = "local " + short(next.head.sha) + "  " + next.head.subject;
     originEl.textContent = next.origin_main
@@ -293,14 +308,14 @@ function mountPublisher(base) {
     filesEl.innerHTML = "";
     if (!next.dirty.length) {
       var empty = document.createElement("li");
-      empty.textContent = "Working tree clean.";
+      empty.textContent = "No files waiting to commit.";
       filesEl.appendChild(empty);
     }
     next.dirty.forEach(function (item) {
       var li = document.createElement("li");
       var box = document.createElement("input");
       box.type = "checkbox";
-      box.checked = true;
+      box.checked = item.status !== "??";
       box.value = item.path;
       li.appendChild(box);
       li.appendChild(document.createTextNode(" " + item.status + " " + item.path));
@@ -311,15 +326,7 @@ function mountPublisher(base) {
     buttons.commit.disabled = busy || !next.author_ok || !next.dirty.length;
     buttons.pull.disabled = busy || !onMain || !clean || !(behind > 0) || ahead > 0;
     buttons.push.disabled = busy || !onMain || !clean || !(ahead > 0) || behind > 0 || !next.origin_main;
-    if (!next.author_ok) {
-      noteEl.textContent = "Git author is " + next.author + ". Run make setup before committing.";
-    } else if (!onMain) {
-      noteEl.textContent = "On " + (next.branch || "a detached commit") + ". Push and pull here only run on main.";
-    } else if (next.sync === "diverged") {
-      noteEl.textContent = "Fix the divergence in a terminal. This page will not force-push.";
-    } else {
-      noteEl.textContent = "Push runs make check, then git push origin main. The live site updates when Actions finishes.";
-    }
+    noteEl.textContent = "local " + short(next.head.sha) + " is " + ahead + " ahead and " + behind + " behind the live site.";
   }
 
   function showLog(text) {

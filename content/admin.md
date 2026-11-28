@@ -1,5 +1,5 @@
 +++
-title = 'Publisher'
+title = 'Publish'
 date = '2026-10-07'
 draft = true
 showDate = false
@@ -8,9 +8,11 @@ showPagination = false
 showWordCount = false
 showAuthor = false
 showTableOfContents = false
-summary = 'Local preview only. Sync this checkout with origin/main.'
+summary = 'This laptop only. Commit the files saved from the phone, then publish. The live site updates when the deploy is green.'
 +++
 
-This page is on the preview server only. It shows how far this checkout is from `origin/main`, commits the files saved from the editor, and pushes `main` after `make check`. GitHub Actions then builds the live site.
+The phone can edit a draft. It cannot publish. This page is that step, and it only runs on this laptop.
+
+Save writes the markdown file here. Commit chooses which of those files to keep. Publish runs `make check`, then sends `main` to GitHub. When the deploy is green, the live site has that commit.
 
 <div id="publish-root"></div>
