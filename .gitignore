@@ -31,3 +31,7 @@ Thumbs.db
 # Local tool installs from `make setup` (hugo binary; mise is preferred)
 /bin/
 
+
+# Python bytecode (do not commit caches)
+__pycache__/
+*.py[cod]
