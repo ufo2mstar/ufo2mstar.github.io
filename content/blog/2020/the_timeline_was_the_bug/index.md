@@ -6,6 +6,10 @@ tags = ['Design', 'Program Management', 'Notifications', 'Engineering']
 summary = 'A text opt-in looked like a notifications tweak. It was a path from checkout to the message a customer can reply STOP to. Sketch of splitting the work, pulling in the team that had already touched checkout, and shipping a reusable pipe instead of a one-off.'
 draft = true
 +++
+<!-- TODO(Naren): still a sketch with open holes. Fill the visible TODO scenes, merge it with a sibling, or keep it a draft? -->
+<!-- TODO(Naren): the Sketch-only lines, placeholder date, and visible TODO(naren) notes will show if you publish this as-is. Move them into comments, fill them, or cut them? -->
+<!-- TODO(Naren): several links point at other drafts that are not public yet. Ship this cluster together, or hold the links? -->
+<!-- TODO(Naren): a checkout opt-in for shipment texts may identify your employer. Keep, genericize, or hold? -->
 
 Sketch only. Draft. This repo is public even while `draft = true`. No executive names, contact-rate numbers, or internal service names unless you later decide a specific figure is publishable.
 

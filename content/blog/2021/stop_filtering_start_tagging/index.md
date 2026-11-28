@@ -6,6 +6,10 @@ tags = ['Architecture', 'Multi-Tenancy', 'Design', 'Engineering']
 summary = 'A logistics visibility tool built for one business line could not grow by accumulating filter lists. Sketch of tagging by tenant, joining only the subset you care about, and writing the current-state doc before the redesign.'
 draft = true
 +++
+<!-- TODO(Naren): still a sketch with open holes. Fill the visible TODO scenes, merge it with a sibling, or keep it a draft? -->
+<!-- TODO(Naren): the Sketch-only lines, placeholder date, and visible TODO(naren) notes will show if you publish this as-is. Move them into comments, fill them, or cut them? -->
+<!-- TODO(Naren): several links point at other drafts that are not public yet. Ship this cluster together, or hold the links? -->
+<!-- TODO(Naren): a multi-tenant logistics visibility tool for business lines may identify your employer. Keep, genericize, or hold? -->
 
 Sketch only. Draft. This repo is public even while `draft = true`. No internal app names, wiki links, or partner-team names.
 

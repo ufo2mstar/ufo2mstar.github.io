@@ -6,6 +6,10 @@ tags = ['GraphQL', 'Debugging', 'Data', 'Engineering']
 summary = 'One query over a package, the truck, the load, and the exception beat four screens and a join in your head. Sketch of a demo that was really a debugging tool.'
 draft = true
 +++
+<!-- TODO(Naren): still a sketch with open holes. Fill the visible TODO scenes, merge it with a sibling, or keep it a draft? -->
+<!-- TODO(Naren): the Sketch-only lines, placeholder date, and visible TODO(naren) notes will show if you publish this as-is. Move them into comments, fill them, or cut them? -->
+<!-- TODO(Naren): several links point at other drafts that are not public yet. Ship this cluster together, or hold the links? -->
+<!-- TODO(Naren): a package, truck, load, and warehouse graph may identify your employer. Keep, genericize, or hold? -->
 
 Sketch only. Draft. This repo is public even while `draft = true`. No internal demo links or leadership names.
 
@@ -32,5 +36,6 @@ Keep the implementation paragraph short. Storage you already had. A thin API. Th
 Senior people liked it. The team could see it helping debug. Neither is a launch. The honest ending is what happened next: adopted, absorbed, or left as a demo. If it was left, the lesson is still real. Name the cost that kept it from becoming a page.
 
 Thin companion, do not force into this post: hourly warehouse loads and a bad analytical-store incident. That is an ops story. It belongs with [Get to the Root Cause](/blog/2024/04/16/get_to_the_root_cause/) if anywhere.
+<!-- TODO(Naren): this mentions a warehouse and analytical-store incident. Keep, move, or cut? -->
 
 Sibling: [One Enriched Signal](/blog/2020/08/20/one_enriched_signal/).

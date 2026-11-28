@@ -6,8 +6,13 @@ tags = ['Security', 'Design', 'Product', 'Engineering']
 summary = 'Fine-grained access control was the interesting build. The customers fit a coarse lock the company already ran. Sketch of how that argument got won.'
 draft = true
 +++
+<!-- TODO(Naren): still a sketch with open holes. Fill the visible TODO scenes, merge it with a sibling, or keep it a draft? -->
+<!-- TODO(Naren): the Sketch-only lines, placeholder date, and visible TODO(naren) notes will show if you publish this as-is. Move them into comments, fill them, or cut them? -->
+<!-- TODO(Naren): several links point at other drafts that are not public yet. Ship this cluster together, or hold the links? -->
+<!-- TODO(Naren): a coarse company-wide lock for exception access may still identify the workplace. Keep, genericize, or hold? -->
 
 Sketch only. Draft. This repo is public even while `draft = true`. No internal security-team threads, bindle screenshots, or stakeholder names.
+<!-- TODO(Naren): the disclaimer names bindle. Is that an internal tool to cut? -->
 
 Date is a placeholder.
 

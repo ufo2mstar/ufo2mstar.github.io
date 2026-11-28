@@ -6,6 +6,10 @@ tags = ['Product', 'Notifications', 'Migrations', 'Engineering']
 summary = 'Subscription config that only an engineer can edit does not scale past the first channel. Sketch of a no-downtime migration and the page that made the next channel boring.'
 draft = true
 +++
+<!-- TODO(Naren): still a sketch with open holes. Fill the visible TODO scenes, merge it with a sibling, or keep it a draft? -->
+<!-- TODO(Naren): the Sketch-only lines, placeholder date, and visible TODO(naren) notes will show if you publish this as-is. Move them into comments, fill them, or cut them? -->
+<!-- TODO(Naren): several links point at other drafts that are not public yet. Ship this cluster together, or hold the links? -->
+<!-- TODO(Naren): operator subscriptions by site and business line, then a chat channel, may identify your employer. Keep, genericize, or hold? -->
 
 Sketch only. Draft. Edited from the phone. This repo is public even while `draft = true`. No internal app names, table schemas, or room links.
 

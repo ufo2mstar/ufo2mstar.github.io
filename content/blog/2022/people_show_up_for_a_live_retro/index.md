@@ -6,6 +6,9 @@ tags = ['Teams', 'Operations', 'Mentorship', 'Engineering']
 summary = 'An ops review with dozens of people still fails if the feedback form is homework. Sketch of making the retro live, and of teaching as a way to stop being the bottleneck.'
 draft = true
 +++
+<!-- TODO(Naren): still a sketch with open holes. Fill the visible TODO scenes, merge it with a sibling, or keep it a draft? -->
+<!-- TODO(Naren): the Sketch-only lines, placeholder date, and visible TODO(naren) notes will show if you publish this as-is. Move them into comments, fill them, or cut them? -->
+<!-- TODO(Naren): several links point at other drafts that are not public yet. Ship this cluster together, or hold the links? -->
 
 Sketch only. Draft. This repo is public even while `draft = true`. No attendee counts you cannot defend, no coworker names, no internal channel links.
 
@@ -14,6 +17,7 @@ Date is a placeholder. The practice ran for years. Date the post when the format
 # The review was a meeting. The retro was the product.
 
 A weekly ops review can become a status recital. The useful version has a bar: design reviews, incidents with an owner, docs that survive the meeting. Office hours beside it, so a team can ask the question they will not ask in front of seventy people.
+<!-- TODO(Naren): the body says seventy people in the room. Keep that count? -->
 
 TODO(naren): what you changed in the format, in concrete terms. Timebox, who speaks first, what artifact must exist before an item is scheduled. Cut the org-chart framing.
 

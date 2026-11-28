@@ -6,6 +6,10 @@ tags = ['Performance', 'Cost', 'Architecture', 'Engineering']
 summary = 'Multi-tenant meant more events, not more heroics. Sketch of async boundaries, rule tweaks, and a cost cut that only showed up after the design stopped assuming one business line.'
 draft = true
 +++
+<!-- TODO(Naren): still a sketch with open holes. Fill the visible TODO scenes, merge it with a sibling, or keep it a draft? -->
+<!-- TODO(Naren): the Sketch-only lines, placeholder date, and visible TODO(naren) notes will show if you publish this as-is. Move them into comments, fill them, or cut them? -->
+<!-- TODO(Naren): several links point at other drafts that are not public yet. Ship this cluster together, or hold the links? -->
+<!-- TODO(Naren): stand alone, or fold this into Stop Filtering, Start Tagging? -->
 
 Sketch only. Draft. This repo is public even while `draft = true`. No account ids, dashboard links, or internal service names.
 
@@ -26,6 +30,7 @@ TODO(naren): one rule change that looked local and was not. What you measured af
 # The 40 to 50 percent
 
 The notes claim a large cut in projected cost after scale-up, from code and config tuning, not from a discount conversation. Do not publish the number until you can show the before/after without internal screenshots. The public version can be: the design's cost only became visible once we priced the multi-tenant volume, and a lot of it was waste we had been calling headroom.
+<!-- TODO(Naren): the notes claim a 40 to 50 percent cost cut. Confirm you can publish that number? -->
 
 Likely contents, each a short section or a cut:
 

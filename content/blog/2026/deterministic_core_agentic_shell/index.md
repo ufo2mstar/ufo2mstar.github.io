@@ -7,6 +7,7 @@ summary = 'I asked my agent for the backlog as one checklist. It checked git ins
 draft = true
 +++
 
+<!-- TODO(Naren): Bloggy: reads ready to ship. Final read, then flip draft=false? -->
 # The plan had quietly lied to me
 
 I asked a small question. "Give me the whole backlog as one checklist." I wanted a flat list I could squint at over coffee.

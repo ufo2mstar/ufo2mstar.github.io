@@ -6,6 +6,10 @@ tags = ['Notifications', 'Customers', 'Engineering', 'Operations']
 summary = 'A reminder sent before the anxious call is cheaper than the call. Sketch of taking one marketplace delivery-reminder flow, fixing what the metrics disagreed with, and copying it to five more.'
 draft = true
 +++
+<!-- TODO(Naren): still a sketch with open holes. Fill the visible TODO scenes, merge it with a sibling, or keep it a draft? -->
+<!-- TODO(Naren): the Sketch-only lines, placeholder date, and visible TODO(naren) notes will show if you publish this as-is. Move them into comments, fill them, or cut them? -->
+<!-- TODO(Naren): several links point at other drafts that are not public yet. Ship this cluster together, or hold the links? -->
+<!-- TODO(Naren): marketplace delivery reminders and copying the flow to five marketplaces may identify your employer. Keep, genericize, or hold? -->
 
 Sketch only. Draft. This repo is public even while `draft = true`. No internal links, ticket ids, system codenames, or coworker names in the finished version.
 
