@@ -7,6 +7,8 @@ summary = 'Logs have the context. Traces are how that context becomes a picture:
 draft = true
 +++
 
+<!-- TODO(Naren): Bloggy: reads ready to ship. Final read, then flip draft=false? -->
+<!-- TODO(Naren): ship these five 2024 observability posts together (Root Cause, Metrics, Logs, Traces, Tests)? -->
 # Logs already have most of it
 
 Logging and tracing are intertwined. The context you need for a trace is usually sitting in the logs already: IDs, timings, which hop, what failed.

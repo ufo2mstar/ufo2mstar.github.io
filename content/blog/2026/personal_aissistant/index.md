@@ -7,6 +7,7 @@ summary = 'A concept sketch for a personal AI assistant built around review cade
 draft = true
 +++
 
+<!-- TODO(Naren): Bloggy: reads ready to ship. Final read, then flip draft=false? -->
 # The problem I was trying to solve
 
 Most days end with a vague sense that things happened. Meetings, Slack threads, a couple of MRs, a half-formed idea I told myself I'd come back to. By Friday I can't tell you what mattered. By month-end I can't tell you what I learned.

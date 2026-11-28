@@ -7,6 +7,8 @@ summary = 'A Thursday evening in May 2019. Badminton, legal paperwork, an unlock
 draft = true
 +++
 
+<!-- TODO(Naren): folder name contains a real street; rename the folder before publishing? -->
+<!-- TODO(Naren): still a skeleton: needs your words. Write it, merge it, or drop it? -->
 <!-- seed: night the car was stolen; details kept offline -->
 
 <!-- TODO: Naren - you mentioned you chronicled this somewhere. If you have that write-up, drop it in here and I'll shape it. Otherwise I'll draft from the seed above. -->

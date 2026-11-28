@@ -7,6 +7,8 @@ summary = 'Observability has one job: get to the root cause as fast as possible.
 draft = true
 +++
 
+<!-- TODO(Naren): Bloggy: reads ready to ship. Final read, then flip draft=false? -->
+<!-- TODO(Naren): ship these five 2024 observability posts together (Root Cause, Metrics, Logs, Traces, Tests)? -->
 # One job
 
 Observability has one job: **get to the root cause of a problem as fast as possible.**

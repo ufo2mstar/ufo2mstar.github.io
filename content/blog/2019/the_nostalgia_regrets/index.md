@@ -60,6 +60,7 @@ The weird gap is that we apply this rigor to production data we care about for a
 # The Kleppmann detour
 
 Around this same time, I was working through Martin Kleppmann's *Designing Data-Intensive Applications* - the O'Reilly book with the wild boar on the cover that every backend engineer eventually reads. I was transitioning from JP Morgan to Amazon, reading it partly to sharpen up and partly because distributed systems had become the water I was swimming in at work.
+<!-- TODO(Naren): keep JP Morgan and Amazon named in visible text? -->
 
 One of its through-lines is that durability is never free. It's a tradeoff you make consciously, with replication, consensus, geography, and a budget. The book doesn't moralize about it - it just refuses to let you pretend the tradeoff isn't there.
 
@@ -92,3 +93,4 @@ If the point of nostalgia is the feeling you get back when the bookmark triggers
 The stuff you'd be sad to lose should live in at least two places you actually trust. Preferably three, for the same reason production data does.
 
 PS: I lost the stuff in May. I started at Amazon in July. I got married in September. Somewhere in between, I finally set up proper backups. Funny how getting robbed is a more effective forcing function than any amount of engineering discipline.
+<!-- TODO(Naren): the PS dates the break-in, the Amazon start, and the wedding; keep that timeline? -->

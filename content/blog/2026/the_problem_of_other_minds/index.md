@@ -7,6 +7,7 @@ summary = "two people, one bowl of soup, two private universes... and a small da
 draft = true
 +++
 
+<!-- TODO(Naren): Bloggy: reads ready to ship. Final read, then flip draft=false? -->
 # PreScript:
 I have been chewing on this one for years now, usually mid-meal, usually losing the argument inside my own head. :sweat_smile:
 

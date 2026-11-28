@@ -7,6 +7,8 @@ summary = 'A metric that does not answer a question is decoration. Dashboards, a
 draft = true
 +++
 
+<!-- TODO(Naren): Bloggy: reads ready to ship. Final read, then flip draft=false? -->
+<!-- TODO(Naren): ship these five 2024 observability posts together (Root Cause, Metrics, Logs, Traces, Tests)? -->
 # Start from the question
 
 A metric that doesn't answer a question is decoration. I've added plenty of those. They look busy. They don't help at 2am.

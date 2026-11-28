@@ -13,7 +13,9 @@ draft = true
      3. This post (the reckoning)
 -->
 
+<!-- TODO(Naren): this is the victim impact statement verbatim; ok to publish publicly? -->
 This is the victim impact statement I wrote for court, months after the night [Quicksilver disappeared](/blog/2019/06/17/the-night-quicksilver-disappeared/). I'm publishing it here mostly unedited, because it says what it says. <!-- TODO: Naren - confirm this framing line works for you, or rewrite it. The statement below is your words verbatim. -->
+<!-- TODO(Naren): this Quicksilver link is broken; fix it once that post's URL is settled? -->
 
 ---
 

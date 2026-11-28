@@ -7,7 +7,9 @@ summary = ''
 draft = true
 +++
 
+<!-- TODO(Naren): Bloggy: reads ready to ship. Final read, then flip draft=false? -->
 A cousin recently called me out in the family WhatsApp group for being a ghost. Fair enough. I am one. Here's what I sent back:
+<!-- TODO(Naren): the quoted WhatsApp names a cousin and two daughters; keep, genericize, or cut? -->
 
 > Haha.. Happy Easter na!
 > Where do I even start!

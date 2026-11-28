@@ -7,6 +7,8 @@ summary = 'Code says what it does. Tests say what it should do. Comments, if you
 draft = true
 +++
 
+<!-- TODO(Naren): Bloggy: reads ready to ship. Final read, then flip draft=false? -->
+<!-- TODO(Naren): ship these five 2024 observability posts together (Root Cause, Metrics, Logs, Traces, Tests)? -->
 # What tests are for
 
 Code says what it does.

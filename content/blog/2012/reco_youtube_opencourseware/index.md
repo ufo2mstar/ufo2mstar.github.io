@@ -7,6 +7,7 @@ summary = 'Skeleton: learning from YouTube education channels and university ope
 draft = true
 +++
 
+<!-- TODO(Naren): still a skeleton: write it, merge it, or drop it? -->
 <!-- SEED for late 2012 (Nov/Dec). Fill in your words; keep draft=true until ready. -->
 
 ## Why this, then

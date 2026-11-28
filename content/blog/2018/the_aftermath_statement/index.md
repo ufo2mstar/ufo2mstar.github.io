@@ -7,6 +7,7 @@ summary = ''
 draft = true
 +++
 
+<!-- TODO(Naren): still a skeleton: write it, merge it, or drop it? -->
 I was on the wheels with a friend recently. A picturesque scene passes by. Dashing to not miss it I stumble
 
 

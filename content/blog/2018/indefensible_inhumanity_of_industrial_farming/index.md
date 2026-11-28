@@ -156,6 +156,7 @@ The bane of these many years of scientific development is that we have not yet p
 Some of the problems lie in the facts that:
 
 1. Though we homo-sapiens are one species, the biological constitution of different humans (races) all around the world is a very fat distribution <!-- TODO: citation needed -->
+<!-- TODO(Naren): the 'races' line could read badly out of context; keep, reword, or cut? -->
 2. each of the major divisions of humankind, having distinct physical characteristics which makes the definition of balance in diet so subject
 3. Let alone the fact that there are so many different target objectives that we want to achieve even within the same races (bulking up, mass-gain, fat-loss, vitamin supplements, etc)
 

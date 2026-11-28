@@ -7,6 +7,8 @@ summary = 'Logs are how a system remembers. The quality of that memory is the di
 draft = true
 +++
 
+<!-- TODO(Naren): Bloggy: reads ready to ship. Final read, then flip draft=false? -->
+<!-- TODO(Naren): ship these five 2024 observability posts together (Root Cause, Metrics, Logs, Traces, Tests)? -->
 # Dinner last Tuesday
 
 What did I have for dinner last Tuesday?
@@ -69,6 +71,7 @@ A useful version of that line has a time, a level that's honest, a trace ID, the
 # Table over JSON
 
 Humans thrive on tabular data. The world runs on Excel. I say that as someone who spent time in banking, and as someone who knows Excel is accidentally [Turing complete](https://www.cs.odu.edu/~zeil/cs390/latest/Public/turing-complete/index.html). Your log UI should look like a table first. JSON is the verbose search, not the overview. Trace IDs are what turn that table into a single-threaded story.
+<!-- TODO(Naren): 'spent time in banking' is visible; keep it? -->
 
 # Approaches, if you like labels
 

@@ -9,6 +9,7 @@ draft = true
 
 <!-- Part 1 of a two-part series on quality content. Part 2: ../../2026/rediscovering_intelligent_tv/ (adult TV, dated May 2026). -->
 
+<!-- TODO(Naren): needs a voice pass in your words? -->
 <!-- TODO: VOICE PASS NEEDED. This draft was AI-generated and reads like an essay, not like Naren. The scrambled-thoughts version had more of the real voice - "boy, they good", "this damn Apple TV subscription", the washing machine named after Ozark. Consider rewriting the intro and several sections in first-person-diary mode rather than polished-essay mode. The framework section especially reads like a Medium article. -->
 
 There's a moment every new parent eventually faces - the quiet desperation of needing five minutes, the glowing rectangle nearby, and a small human who has not yet developed opinions. You press play on something. Anything. And then, months later, you realize you've been curating a media diet for a developing brain, whether you intended to or not.

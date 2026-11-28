@@ -14,7 +14,7 @@ I was implementing with AI a mapper test and found this line:
 ```go
 assert.Equal(t, nzUUID(testOrderID), nzUUID(testOrderID))
 ```
-<!-- TODO(Naren): replace nzUUID opening with a real moment -->
+<!-- TODO(Naren): replace contrived nzUUID opening with a real moment? -->
 
 A simple util function checking for a non-zero UUID (nzUUID).
 Same function. Same input on both sides. It passes now, and it will always pass. 
