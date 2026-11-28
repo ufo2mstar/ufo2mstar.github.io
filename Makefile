@@ -38,6 +38,7 @@ help:
 	@printf '  $(BLUE)%-40s$(RESET) %s\n' 'make setup' 'first clone: hugo extended, theme, git author, gh credentials'
 	@printf '  $(BLUE)%-40s$(RESET) %s\n' 'make draft POST=my_thought' 'new bundle under content/blog/<year>/  (draft=true)'
 	@printf '  $(BLUE)%-40s$(RESET) %s\n' 'make preview' 'http://localhost:$(PORT)  editor on the page, publisher at /admin/'
+	@printf '  $(BLUE)%-40s$(RESET) %s\n' 'make preview LAN=1' 'wifi reading and editing. Set PREVIEW_TOKEN. Publish stays here.'
 	@printf '  $(DIM)%-40s$(RESET) %s\n' '# edit the markdown' 'leave draft=true until you mean to ship'
 	@printf '  $(BLUE)%-40s$(RESET) %s\n' 'make check' 'gate: imports, frontmatter, slugs, taxonomies, build, links'
 	@printf '  $(BLUE)%-40s$(RESET) %s\n' 'make publish MSG="post: my thought"' 'check + commit + push main + watch Actions'
@@ -83,8 +84,8 @@ new: ## Same as draft. Usage: make new POST=my_thought (underscores preferred)
 preview: ## Dev server with drafts (localhost:$(PORT)). Alias: serve
 	@$(MAKE) --no-print-directory serve
 
-serve: ## Same as preview — hugo -D on $(PORT), editor helper on 127.0.0.1:1516
-	@./tools/preview.sh $(PORT)
+serve: ## Same as preview — hugo -D on $(PORT). LAN=1 needs PREVIEW_TOKEN. Publish stays on loopback.
+	@LAN="$(LAN)" ./tools/preview.sh $(PORT)
 
 check: check-imports check-preview check-frontmatter check-slugs check-taxonomies check-build check-content check-links ## Pre-push gate (run this before push / publish)
 	@echo ""

@@ -4,8 +4,11 @@
 from __future__ import annotations
 
 import json
+import os
 import pathlib
+import sys
 import shutil
+import socket
 import subprocess
 import tempfile
 import threading
@@ -96,6 +99,24 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(headers.get("Access-Control-Allow-Origin"), "http://127.0.0.1:1515")
         self.assertEqual((self.tmp / "content" / "about.md").read_text(encoding="utf-8"), "changed\n")
+
+    def test_lan_origin_cannot_use_the_loopback_api(self) -> None:
+        status, headers, _ = self.request(
+            "POST",
+            "/api/file",
+            {"path": "about.md", "text": "from the phone\n"},
+            origin="http://192.0.2.10:1515",
+        )
+        self.assertEqual(status, 403)
+        self.assertNotIn("Access-Control-Allow-Origin", headers)
+        self.assertIn("Hello", (self.tmp / "content" / "about.md").read_text(encoding="utf-8"))
+        status, _, _ = self.request(
+            "POST",
+            "/api/push",
+            {},
+            origin="http://192.0.2.10:1515",
+        )
+        self.assertEqual(status, 403)
 
     def test_foreign_origin_and_missing_header_are_refused(self) -> None:
         status, headers, _ = self.request(
@@ -234,6 +255,165 @@ class GitTests(unittest.TestCase):
         with self.assertRaises(preview_admin.HttpError) as caught:
             preview_admin.commit_files(self.work, "post: nope", ["content/about.md"])
         self.assertEqual(caught.exception.status, 409)
+
+
+class LanProxyTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        content_tree(self.tmp)
+        (self.tmp / "tools").mkdir()
+        shutil.copy(ROOT / "tools" / "preview.js", self.tmp / "tools" / "preview.js")
+        self.seen: list[bytes] = []
+        self.upstream = socket.socket()
+        self.upstream.bind(("127.0.0.1", 0))
+        self.upstream.listen(8)
+        self.upstream_port = self.upstream.getsockname()[1]
+        self.up_thread = threading.Thread(target=self._serve_upstream, daemon=True)
+        self.up_thread.start()
+        self.proxy = preview_admin.LanProxy(
+            ("127.0.0.1", 0),
+            self.tmp,
+            "s3cret",
+            ("127.0.0.1", self.upstream_port),
+            self.tmp / "tools",
+            {"http://192.0.2.10:1515", "http://127.0.0.1:1515"},
+        )
+        self.port = self.proxy.server_address[1]
+        self.thread = threading.Thread(target=self.proxy.serve_forever, daemon=True)
+        self.thread.start()
+
+    def tearDown(self) -> None:
+        self.proxy.shutdown()
+        self.proxy.server_close()
+        self.upstream.close()
+        shutil.rmtree(self.tmp)
+
+    def _serve_upstream(self) -> None:
+        while True:
+            try:
+                conn, _ = self.upstream.accept()
+            except OSError:
+                return
+            data = b""
+            while b"\r\n\r\n" not in data:
+                chunk = conn.recv(4096)
+                if not chunk:
+                    break
+                data += chunk
+            if data:
+                self.seen.append(data.split(b"\r\n", 1)[0])
+            conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: keep-alive\r\n\r\nHUGO")
+            conn.settimeout(0.2)
+            try:
+                extra = conn.recv(4096)
+            except OSError:
+                extra = b""
+            if b"preview.js" in extra:
+                self.seen.append(b"TUNNEL")
+            conn.close()
+
+    def request(self, method: str, path: str, body: dict | None = None, origin: str | None = None, token: str | None = None):
+        data = None if body is None else json.dumps(body).encode()
+        req = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", data=data, method=method)
+        if body is not None:
+            req.add_header("Content-Type", "application/json")
+        if token is not None:
+            req.add_header("X-Preview-Token", token)
+        if origin:
+            req.add_header("Origin", origin)
+        try:
+            with urllib.request.urlopen(req, timeout=2) as res:
+                return res.status, res.read()
+        except urllib.error.HTTPError as exc:
+            return exc.code, exc.read()
+
+    def test_no_token_means_no_writes(self) -> None:
+        env = os.environ.copy()
+        env.pop("PREVIEW_TOKEN", None)
+        code = subprocess.run(
+            [sys.executable, str(ROOT / "tools" / "preview_admin.py"), "--lan-proxy", "--port", "0", "--bind", "127.0.0.1"],
+            cwd=self.tmp,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        self.assertEqual(code.returncode, 1)
+        self.assertIn("No token, no writes", code.stderr)
+
+    def test_token_and_origin_gate_saves_publish_is_absent(self) -> None:
+        status, raw = self.request(
+            "POST", "/api/file", {"path": "about.md", "text": "no token\n"}, origin="http://192.0.2.10:1515"
+        )
+        self.assertEqual(status, 403)
+        self.assertIn("Hello", (self.tmp / "content" / "about.md").read_text(encoding="utf-8"))
+
+        status, _ = self.request(
+            "POST",
+            "/api/file",
+            {"path": "about.md", "text": "wrong\n"},
+            origin="http://192.0.2.10:1515",
+            token="nope",
+        )
+        self.assertEqual(status, 403)
+
+        status, _ = self.request(
+            "POST",
+            "/api/file",
+            {"path": "about.md", "text": "stolen\n"},
+            origin="https://evil.test",
+            token="s3cret",
+        )
+        self.assertEqual(status, 403)
+        self.assertIn("Hello", (self.tmp / "content" / "about.md").read_text(encoding="utf-8"))
+
+        status, _ = self.request(
+            "POST",
+            "/api/file",
+            {"path": "about.md", "text": "from the phone\n"},
+            origin="http://192.0.2.10:1515",
+            token="s3cret",
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual((self.tmp / "content" / "about.md").read_text(encoding="utf-8"), "from the phone\n")
+
+        status, _ = self.request("POST", "/api/push", {}, token="s3cret", origin="http://192.0.2.10:1515")
+        self.assertEqual(status, 404)
+        self.assertFalse(any(b"/api/push" in line for line in self.seen))
+
+        status, raw = self.request("GET", "/preview.js?bust=1")
+        self.assertEqual(status, 200)
+        self.assertIn(b"X-Preview-Token", raw)
+        self.assertIn(b"100dvh", raw)
+
+        sock = socket.create_connection(("127.0.0.1", self.port), timeout=2)
+        sock.sendall(b"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: keep-alive\r\n\r\n")
+        first = b""
+        while b"HUGO" not in first:
+            chunk = sock.recv(4096)
+            if not chunk:
+                break
+            first += chunk
+        self.assertIn(b"HUGO", first)
+        sock.sendall(b"GET /preview.js HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: keep-alive\r\n\r\n")
+        try:
+            sock.settimeout(0.4)
+            sock.recv(64)
+        except OSError:
+            pass
+        sock.close()
+        self.assertNotIn(b"TUNNEL", self.seen)
+
+        status, raw = self.request("GET", "/")
+        self.assertEqual(status, 200)
+        self.assertEqual(raw, b"HUGO")
+        self.assertTrue(any(line.startswith(b"GET /") for line in self.seen))
+
+    def test_traversal_still_rejected_with_token(self) -> None:
+        status, _ = self.request(
+            "GET", "/api/file?path=../not-content.md", token="s3cret", origin="http://127.0.0.1:1515"
+        )
+        self.assertEqual(status, 400)
 
 
 if __name__ == "__main__":

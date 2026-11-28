@@ -6,8 +6,37 @@
   var meta = document.querySelector('meta[name="preview-admin"]');
   if (!meta) return;
   var base = meta.content.replace(/\/$/, "");
+  var sameOrigin = base === "";
+  var loopback = location.hostname === "127.0.0.1" || location.hostname === "localhost";
+  var publishMeta = document.querySelector('meta[name="preview-publish"]');
+  var publishBase = base || (publishMeta ? publishMeta.content.replace(/\/$/, "") : "");
   var fileMeta = document.querySelector('meta[name="preview-file"]');
   var file = fileMeta ? fileMeta.content : "";
+
+  var memoryToken = "";
+  function remember(value) {
+    memoryToken = value;
+    try { localStorage.setItem("pv-token", value); } catch (err) {}
+    return value;
+  }
+  function ensureToken() {
+    var params = new URLSearchParams(location.hash.replace(/^#/, ""));
+    var fromHash = params.get("preview-token");
+    if (fromHash) {
+      remember(fromHash);
+      params.delete("preview-token");
+      var next = params.toString();
+      history.replaceState(null, "", location.pathname + location.search + (next ? "#" + next : ""));
+    }
+    if (memoryToken) return memoryToken;
+    try {
+      var saved = localStorage.getItem("pv-token");
+      if (saved) return saved;
+    } catch (err) {}
+    var typed = window.prompt("Save token (PREVIEW_TOKEN on the laptop)");
+    if (!typed) return "";
+    return remember(typed.trim());
+  }
 
   var style = document.createElement("style");
   style.textContent = [
@@ -22,7 +51,7 @@
     ".pv-head,.pv-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px}",
     ".pv-path{font:12px/1.4 ui-monospace,monospace;opacity:.7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
     ".pv-text{flex:1;width:100%;border:0;resize:none;padding:0 14px 14px;",
-    "font:15px/1.5 ui-monospace,monospace;background:transparent;color:inherit}",
+    "font:16px/1.5 ui-monospace,monospace;background:transparent;color:inherit}",
     ".pv-text:focus{outline:none}",
     ".pv-save{background:#2563eb;color:#fff}",
     ".pv-btn:disabled,.pv-save:disabled{opacity:.5;cursor:default}",
@@ -44,13 +73,21 @@
     ".pv-runs{list-style:none;padding:0;margin:0}",
     ".pv-runs li{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin:8px 0;font:14px/1.4 system-ui,sans-serif}",
     ".pv-ok{color:#15803d}.pv-bad{color:#b91c1c}.pv-wait{color:#a16207}",
+    ".pv-edit{min-height:44px}",
+    "@media (max-width:800px){",
+    ".pv-bar{left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom))}",
+    ".pv-edit{min-height:48px;padding:14px 22px;font-size:17px}",
+    ".pv-panel{left:0;width:100%;height:100dvh;box-shadow:none}",
+    ".pv-head .pv-save,.pv-head .pv-btn{min-height:44px;padding:12px 16px;font-size:16px}",
+    "}",
     "@media print{.pv-bar,.pv-panel,.pv-toast{display:none!important}}",
   ].join("");
   document.head.appendChild(style);
 
-  var saved = sessionStorage.getItem("pv-toast");
+  var saved = null;
+  try { saved = sessionStorage.getItem("pv-toast"); } catch (err) {}
   if (saved) {
-    sessionStorage.removeItem("pv-toast");
+    try { sessionStorage.removeItem("pv-toast"); } catch (err) {}
     var toast = document.createElement("div");
     toast.className = "pv-toast";
     toast.textContent = saved;
@@ -60,19 +97,21 @@
 
   var bar = document.createElement("div");
   bar.className = "pv-bar";
-  var publisher = document.createElement("a");
-  publisher.className = "pv-btn";
-  publisher.href = "/admin/";
-  publisher.textContent = "Publisher";
-  bar.appendChild(publisher);
+  if (loopback && publishBase) {
+    var publisher = document.createElement("a");
+    publisher.className = "pv-btn";
+    publisher.href = "/admin/";
+    publisher.textContent = "Publisher";
+    bar.appendChild(publisher);
+  }
   if (!file) {
     document.body.appendChild(bar);
-    mountPublisher(base);
+    if (loopback && publishBase) mountPublisher(publishBase);
     return;
   }
   var edit = document.createElement("button");
   edit.type = "button";
-  edit.className = "pv-btn";
+  edit.className = "pv-btn pv-edit";
   edit.textContent = "Edit";
   bar.appendChild(edit);
   document.body.appendChild(bar);
@@ -81,7 +120,15 @@
   var dirty = false;
 
   function headers() {
-    return { "Content-Type": "application/json", "X-Blog-Preview": "1" };
+    var h = { "Content-Type": "application/json", "X-Blog-Preview": "1" };
+    if (sameOrigin) h["X-Preview-Token"] = ensureToken();
+    return h;
+  }
+
+  function noteAuth(status) {
+    if (!sameOrigin || status !== 403) return;
+    memoryToken = "";
+    try { localStorage.removeItem("pv-token"); } catch (err) {}
   }
 
   function closePanel() {
@@ -104,6 +151,7 @@
     edit.disabled = false;
     var data = await res.json();
     if (!res.ok) {
+      noteAuth(res.status);
       window.alert(data.error || "Could not open the file.");
       return;
     }
@@ -111,10 +159,11 @@
     panel = document.createElement("div");
     panel.className = "pv-panel";
     panel.innerHTML =
-      '<div class="pv-head"><span class="pv-path"></span><button type="button" class="pv-btn">Close</button></div>' +
+      '<div class="pv-head"><span class="pv-path"></span><span class="pv-row">' +
+      '<button type="button" class="pv-save">Save</button>' +
+      '<button type="button" class="pv-btn">Close</button></span></div>' +
       '<textarea class="pv-text" spellcheck="true"></textarea>' +
-      '<div class="pv-foot"><span class="pv-note">Saves the markdown file. The page reloads when Hugo rebuilds.</span>' +
-      '<button type="button" class="pv-save">Save</button></div>';
+      '<div class="pv-foot"><span class="pv-note">Saves the markdown file. The page reloads when Hugo rebuilds.</span></div>';
     panel.querySelector(".pv-path").textContent = "content/" + file;
     var area = panel.querySelector("textarea");
     area.value = data.text;
@@ -147,12 +196,13 @@
       }
       var body = await write.json();
       if (!write.ok) {
+        noteAuth(write.status);
         save.disabled = false;
         note.textContent = body.error || "Save failed.";
         return;
       }
       dirty = false;
-      sessionStorage.setItem("pv-toast", "Saved content/" + file);
+      try { sessionStorage.setItem("pv-toast", "Saved content/" + file); } catch (err) {}
       note.textContent = "Saved. Waiting for Hugo to reload.";
     }
 
@@ -171,7 +221,7 @@
     event.preventDefault();
     event.returnValue = "";
   });
-  mountPublisher(base);
+  if (loopback && publishBase) mountPublisher(publishBase);
 })();
 
 function mountPublisher(base) {

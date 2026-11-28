@@ -1,22 +1,26 @@
 #!/usr/bin/env python3
 """Localhost helper for `make preview`.
 
-Hugo's server only reads the repo. This process binds 127.0.0.1 and
-writes content markdown back when the in-browser editor saves. The same
-port answers the /admin/ publisher page: status against origin/main,
-commit, fast-forward pull, and push of main after make check.
+Hugo's server only reads the repo. This process writes content markdown
+back when the in-browser editor saves, and answers the /admin/ publisher
+page: status against origin/main, commit, fast-forward pull, and push of
+main after make check. That publisher binds 127.0.0.1 only.
 
-The browser page is on the Hugo port and this process is on another, so
-mutations require a custom header. That forces a CORS preflight, and the
-only allowed page origins are localhost on the Hugo port.
+`make preview LAN=1` starts `--lan-proxy` on the Hugo port instead. The
+phone loads /preview.js and POSTs /api/file on that same origin. Writes
+need PREVIEW_TOKEN. Git routes are not on that listener.
 """
 
 from __future__ import annotations
 
 import argparse
+import hmac
+import http.client
 import json
 import os
 import pathlib
+import socket
+import socketserver
 import subprocess
 import sys
 import threading
@@ -25,6 +29,7 @@ from urllib.parse import parse_qs, urlparse
 
 MAX_BYTES = 1_500_000
 HEADER = "X-Blog-Preview"
+TOKEN_HEADER = "X-Preview-Token"
 
 
 WANT_NAME = "ufo2mstar"
@@ -269,6 +274,12 @@ def action_runs(root: pathlib.Path) -> dict:
     return {"runs": runs}
 
 
+def token_ok(presented: str | None, expected: str) -> bool:
+    if not expected or not presented:
+        return False
+    return hmac.compare_digest(presented.encode(), expected.encode())
+
+
 def make_handler(root: pathlib.Path, hugo_port: int, assets: pathlib.Path):
     allowed = {
         f"http://127.0.0.1:{hugo_port}",
@@ -409,6 +420,218 @@ def make_handler(root: pathlib.Path, hugo_port: int, assets: pathlib.Path):
     return Handler
 
 
+def _send(sock: socket.socket, status: int, reason: str, body: bytes, content_type: str) -> None:
+    head = (
+        f"HTTP/1.1 {status} {reason}\r\n"
+        f"Content-Type: {content_type}\r\n"
+        f"Content-Length: {len(body)}\r\n"
+        "Cache-Control: no-store\r\n"
+        "Connection: close\r\n"
+        "\r\n"
+    )
+    sock.sendall(head.encode("ascii") + body)
+
+
+def _json_error(sock: socket.socket, status: int, message: str) -> None:
+    reason = {400: "Bad Request", 403: "Forbidden", 404: "Not Found", 413: "Payload Too Large", 502: "Bad Gateway"}.get(status, "Error")
+    _send(sock, status, reason, json.dumps({"error": message}).encode(), "application/json")
+
+
+def _read_http(sock: socket.socket) -> tuple[str, str, dict[str, str], bytes, bytes]:
+    data = b""
+    while b"\r\n\r\n" not in data:
+        chunk = sock.recv(4096)
+        if not chunk:
+            raise HttpError("empty request")
+        data += chunk
+        if len(data) > 65536:
+            raise HttpError("headers are too large")
+    raw_head, rest = data.split(b"\r\n\r\n", 1)
+    lines = raw_head.decode("iso-8859-1").split("\r\n")
+    method, target, _version = lines[0].split(" ", 2)
+    headers: dict[str, str] = {}
+    for line in lines[1:]:
+        if ":" not in line:
+            continue
+        key, value = line.split(":", 1)
+        headers[key.lower()] = value.strip()
+    return method, target, headers, rest, raw_head
+
+
+def _read_body(sock: socket.socket, headers: dict[str, str], rest: bytes) -> bytes:
+    length = int(headers.get("content-length", "0") or "0")
+    if length < 0 or length > MAX_BYTES + 4096:
+        raise HttpError("body is too large", 413)
+    buf = bytearray(rest)
+    while len(buf) < length:
+        chunk = sock.recv(min(65536, length - len(buf)))
+        if not chunk:
+            break
+        buf += chunk
+    return bytes(buf[:length])
+
+
+def _proxy_http(sock: socket.socket, hugo: tuple[str, int], method: str, target: str, headers: dict[str, str], rest: bytes) -> None:
+    # One response, then close. A spliced keep-alive tunnel would let the
+    # phone's next request (the editor script) skip this process and hit Hugo.
+    body = b""
+    if method in ("POST", "PUT", "PATCH"):
+        body = _read_body(sock, headers, rest)
+    conn = http.client.HTTPConnection(hugo[0], hugo[1], timeout=30)
+    try:
+        conn.putrequest(method, target, skip_host=True)
+        for key, value in headers.items():
+            if key in ("connection", "keep-alive", "proxy-connection", "transfer-encoding", "content-length", "host"):
+                continue
+            conn.putheader(key, value)
+        if headers.get("host"):
+            conn.putheader("Host", headers["host"])
+        conn.putheader("Connection", "close")
+        if body:
+            conn.putheader("Content-Length", str(len(body)))
+        conn.endheaders(body or None)
+        resp = conn.getresponse()
+        data = resp.read()
+    except OSError:
+        _json_error(sock, 502, "hugo is not up")
+        return
+    finally:
+        conn.close()
+    skip = {"transfer-encoding", "connection", "keep-alive"}
+    lines = [f"HTTP/1.1 {resp.status} {resp.reason}"]
+    for key, value in resp.getheaders():
+        if key.lower() in skip:
+            continue
+        lines.append(f"{key}: {value}")
+    lines.append("Connection: close")
+    lines.append(f"Content-Length: {len(data)}")
+    sock.sendall(("\r\n".join(lines) + "\r\n\r\n").encode("iso-8859-1") + data)
+
+
+def _proxy(sock: socket.socket, hugo: tuple[str, int], raw_head: bytes, rest: bytes) -> None:
+    try:
+        upstream = socket.create_connection(hugo, timeout=5)
+    except OSError:
+        _json_error(sock, 502, "hugo is not up")
+        return
+    upstream.settimeout(None)
+    sock.settimeout(None)
+    upstream.sendall(raw_head + b"\r\n\r\n" + rest)
+
+    def pump(src: socket.socket, dst: socket.socket) -> None:
+        try:
+            while True:
+                chunk = src.recv(65536)
+                if not chunk:
+                    break
+                dst.sendall(chunk)
+        except OSError:
+            pass
+        try:
+            dst.shutdown(socket.SHUT_WR)
+        except OSError:
+            pass
+
+    back = threading.Thread(target=pump, args=(upstream, sock), daemon=True)
+    back.start()
+    pump(sock, upstream)
+    back.join(timeout=2)
+    upstream.close()
+
+
+def _lan_file(sock: socket.socket, server: "LanProxy", method: str, target: str, headers: dict[str, str], rest: bytes) -> None:
+    origin = headers.get("origin")
+    if origin and origin not in server.origins:
+        _json_error(sock, 403, "origin is not the local preview")
+        return
+    if not token_ok(headers.get(TOKEN_HEADER.lower()), server.token):
+        _json_error(sock, 403, "missing preview token")
+        return
+    try:
+        if method == "GET":
+            rel = parse_qs(urlparse(target).query).get("path", [""])[0]
+            payload = {"path": rel, "text": read_page(server.root, rel)}
+        elif method == "POST":
+            raw = _read_body(sock, headers, rest)
+            if not headers.get("content-type", "").startswith("application/json"):
+                raise HttpError("content type must be application/json")
+            data = json.loads(raw.decode("utf-8")) if raw else {}
+            if not isinstance(data, dict):
+                raise HttpError("body must be a json object")
+            write_page(server.root, data.get("path", ""), data.get("text"))
+            payload = {"ok": True, "path": data.get("path", "")}
+        else:
+            _json_error(sock, 404, "not found")
+            return
+    except HttpError as exc:
+        _json_error(sock, exc.status, str(exc))
+        return
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        _json_error(sock, 400, "body must be json")
+        return
+    _send(sock, 200, "OK", json.dumps(payload).encode(), "application/json")
+
+
+class LanProxy(socketserver.ThreadingTCPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+    def __init__(self, address: tuple[str, int], root: pathlib.Path, token: str, hugo: tuple[str, int], assets: pathlib.Path, origins: set[str]):
+        self.root = root
+        self.token = token
+        self.hugo = hugo
+        self.assets = assets
+        self.origins = origins
+        super().__init__(address, LanHandler)
+
+
+class LanHandler(socketserver.BaseRequestHandler):
+    def handle(self) -> None:
+        server: LanProxy = self.server  # type: ignore[assignment]
+        sock = self.request
+        try:
+            method, target, headers, rest, raw_head = _read_http(sock)
+        except (HttpError, ValueError):
+            return
+        path = urlparse(target).path
+        if method == "GET" and path == "/preview.js":
+            _send(sock, 200, "OK", (server.assets / "preview.js").read_bytes(), "text/javascript; charset=utf-8")
+            return
+        if method == "GET" and path == "/api/health":
+            _send(sock, 200, "OK", b'{"ok":true}', "application/json")
+            return
+        if path == "/api/file":
+            _lan_file(sock, server, method, target, headers, rest)
+            return
+        if path.startswith("/api/"):
+            _json_error(sock, 404, "not found")
+            return
+        if headers.get("upgrade", "").lower() == "websocket":
+            _proxy(sock, server.hugo, raw_head, rest)
+            return
+        _proxy_http(sock, server.hugo, method, target, headers, rest)
+
+
+def serve_lan(root: pathlib.Path, host: str, port: int, hugo_port: int, token: str, origins: set[str]) -> int:
+    if not token:
+        print("PREVIEW_TOKEN is required. No token, no writes.", file=sys.stderr)
+        return 1
+    assets = pathlib.Path(__file__).resolve().parent
+    try:
+        httpd = LanProxy((host, port), root, token, ("127.0.0.1", hugo_port), assets, origins)
+    except OSError as exc:
+        print(f"preview lan failed to bind {host}:{port}: {exc}", file=sys.stderr)
+        return 1
+    print(f"preview lan  http://{host}:{port}  -> hugo 127.0.0.1:{hugo_port}", flush=True)
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        httpd.server_close()
+    return 0
+
+
 def serve(root: pathlib.Path, host: str, port: int, hugo_port: int) -> None:
     assets = pathlib.Path(__file__).resolve().parent
     httpd = ThreadingHTTPServer((host, port), make_handler(root, hugo_port, assets))
@@ -425,16 +648,29 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Local preview editor backend")
     parser.add_argument("--port", type=int, default=1516)
     parser.add_argument("--hugo-port", type=int, default=1515)
+    parser.add_argument("--bind", default="127.0.0.1")
+    parser.add_argument("--allow-origin", action="append", default=[])
+    parser.add_argument("--lan-proxy", action="store_true")
     parser.add_argument("--root", type=pathlib.Path, default=None)
     args = parser.parse_args(argv)
     root = (args.root or pathlib.Path(__file__).resolve().parents[1]).resolve()
     if not (root / "content").is_dir():
         print(f"no content dir under {root}", file=sys.stderr)
         return 1
+    if args.lan_proxy:
+        origins = {
+            f"http://127.0.0.1:{args.port}",
+            f"http://localhost:{args.port}",
+            *args.allow_origin,
+        }
+        return serve_lan(root, args.bind, args.port, args.hugo_port, os.environ.get("PREVIEW_TOKEN", ""), origins)
+    if args.bind not in ("127.0.0.1", "localhost", "::1"):
+        print("publisher stays on loopback. LAN preview uses --lan-proxy.", file=sys.stderr)
+        return 1
     try:
-        serve(root, "127.0.0.1", args.port, args.hugo_port)
+        serve(root, args.bind, args.port, args.hugo_port)
     except OSError as exc:
-        print(f"preview admin failed to bind 127.0.0.1:{args.port}: {exc}", file=sys.stderr)
+        print(f"preview admin failed to bind {args.bind}:{args.port}: {exc}", file=sys.stderr)
         return 1
     return 0
 
