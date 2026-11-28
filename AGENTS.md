@@ -45,6 +45,8 @@ make publish MSG="post: my thought"   # add + commit + push origin/main + watch 
 
 Prefer underscores in folder slugs (`my_thought`, not `my-thought`). `make draft`/`make new` auto-normalize dashes to underscores. The post is live ~45s after a green deploy from `main`.
 
+`make drafts` lists `draft = true` posts by what a sitting can finish. Not by age. Not by word count. There is no target length.
+
 ### Previewing changes
 
 ```bash

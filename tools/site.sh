@@ -89,7 +89,7 @@ suggest_next() {
     return
   fi
   if [ "${drafts:-0}" != "0" ]; then
-    printf "${BLUE}make preview${RESET}  ${DIM}(%s draft(s) stay local until draft=false)${RESET}\n" "$drafts"
+    printf "${BLUE}make drafts${RESET}  ${DIM}(%s draft(s), sorted by what's left)${RESET}\n" "$drafts"
     return
   fi
   printf "${BLUE}make draft POST=slug${RESET}  ${DIM}then make preview${RESET}\n"

@@ -26,7 +26,7 @@ PORT ?= 1515
 .PHONY: help help-all setup draft new new-page preview serve build build-prod clean \
 	config-dump serve-legacy refresh-legacy clean-legacy check check-imports \
 	check-frontmatter check-slugs check-taxonomies check-build check-content \
-	check-links check-links-external check-preview status doctor publish push peek-post \
+	check-links check-links-external check-preview check-drafts drafts status doctor publish push peek-post \
 	list-legacy-posts migrate-dry migrate ref-init
 
 # ---- Help ----------------------------------------------------------------
@@ -50,6 +50,7 @@ help:
 	@printf '  $(BLUE)%-16s$(RESET) %s\n' 'draft' 'make draft POST=slug'
 	@printf '  $(BLUE)%-16s$(RESET) %s  $(DIM)hugo -D on :$(PORT), edit-in-page via 127.0.0.1:1516$(RESET)\n' 'preview' 'localhost:$(PORT) including drafts'
 	@printf '  $(BLUE)%-16s$(RESET) %s  $(DIM)tools/check_*.py + hugo --minify$(RESET)\n' 'check' 'must pass before any push'
+	@printf '  $(BLUE)%-16s$(RESET) %s\n' 'drafts' 'what a sitting can finish; not age, not word count'
 	@printf '  $(BLUE)%-16s$(RESET) %s\n' 'status' 'you-are-here + suggested next command'
 	@printf '  $(BLUE)%-16s$(RESET) %s\n' 'doctor' 'prereqs (hugo / submodule / identity / gh)'
 	@printf '  $(BLUE)%-16s$(RESET) %s  $(DIM)git push origin main && gh run watch$(RESET)\n' 'push' 'check, then push + watch deploy'
@@ -87,9 +88,15 @@ preview: ## Dev server with drafts (localhost:$(PORT)). Alias: serve
 serve: ## Same as preview — hugo -D on $(PORT). LAN=1 needs PREVIEW_TOKEN. Publish stays on loopback.
 	@LAN="$(LAN)" ./tools/preview.sh $(PORT)
 
-check: check-imports check-preview check-frontmatter check-slugs check-taxonomies check-build check-content check-links ## Pre-push gate (run this before push / publish)
+check: check-imports check-preview check-drafts check-frontmatter check-slugs check-taxonomies check-build check-content check-links ## Pre-push gate (run this before push / publish)
 	@echo ""
 	@echo "$(GREEN)All checks passed.$(RESET)  $(DIM)next: make push   or   make publish MSG=\"…\"$(RESET)"
+
+drafts: ## What a sitting can finish. Not age, not a word-count target.
+	@python3 tools/draft_status.py
+
+check-drafts: ## Draft list ranks a short finished note with a long one
+	@python3 tools/test_draft_status.py
 
 status: ## Branch, dirty files, drafts, suggested next command
 	@./tools/site.sh status
