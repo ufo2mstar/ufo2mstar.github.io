@@ -1,6 +1,6 @@
 +++
 date = '2026-06-13'
-title = 'What Tests Should Guard'
+title = 'What Should Tests Guard'
 categories = ['Thoughts']
 tags = ['Testing', 'Engineering', 'Philosophy', 'Programming']
 summary = 'A test that compares a function to itself proves nothing. That tautology sent me down a rabbit hole on what tests are actually for, and where the line sits on testing private code.'
@@ -12,9 +12,9 @@ draft = true
 I was implementing with AI a mapper test and found this line:
 
 ```go
-assert.Equal(t, nzUUID(testLeadID), nzUUID(testLeadID))
+assert.Equal(t, nzUUID(testOrderID), nzUUID(testOrderID))
 ```
-<too contrieved! we should make this more human and better>
+<!-- TODO(Naren): replace nzUUID opening with a real moment -->
 
 A simple util function checking for a non-zero UUID (nzUUID).
 Same function. Same input on both sides. It passes now, and it will always pass. 
@@ -25,18 +25,17 @@ The test asserts that a deterministic function is deterministic, which is alread
 
 Easy to delete and move on. But it nagged at me, because the thing it was *trying* to do - confirm that a UUID parses and round-trips - is a real behavior worth pinning. The fix was to assert against something the function doesn't get to define:
 
-<better example>
 ```go
-got := nzUUID(testLeadID)
+got := nzUUID(testOrderID)
 assert.NotNil(t, got)
-assert.Equal(t, testLeadID, got.String())
+assert.Equal(t, testOrderID, got.String())
 ```
 
 <!-- TODO: maybe tighten this opener - the code is doing a lot of work, want to make sure the "asserts against something the function doesn't define" idea lands clean -->
 
 # The question underneath
 
-`nzUUID` is a private function. Lives next to the mapper it serves. And the higher-level mapper test - the one that builds a full `Lead` and diffs it against an expected object - already exercises `nzUUID` on the happy path. So why test the private function at all?
+`nzUUID` is a private function. Lives next to the mapper it serves. And the higher-level mapper test - the one that builds a full `Order` and diffs it against an expected object - already exercises `nzUUID` on the happy path. So why test the private function at all?
 
 but: if the higher-level test already walks through some of these branches, are the lower-level private tests really needed?
 Is it fine for some branches to be covered up top (public methods) and some only down low (private space)?
@@ -64,7 +63,7 @@ The other camp - the one I lean toward - says the unit of value isn't "public vs
 
 `nzUUID` has three branches: empty string returns nil, malformed string returns nil, valid string parses and returns a pointer. Three decisions. If those three behaviors matter - and they do, because the whole point of the function is to drop bad input rather than crash - then I want three test cases that say so by name.
 
-The happy-path mapper test covers exactly one of those branches. The other two - empty and malformed - are invisible from up top unless I construct a full lead with a deliberately broken UUID, which is a lot of ceremony to exercise one `if`. And worse: that coverage is *incidental*. Nobody decided to test the malformed case. It just happened to ride along. The day someone adds a new mapper that skips the nil guard, the gap opens silently and no test goes red.
+The happy-path mapper test covers exactly one of those branches. The other two - empty and malformed - are invisible from up top unless I construct a full order with a deliberately broken UUID, which is a lot of ceremony to exercise one `if`. And worse: that coverage is *incidental*. Nobody decided to test the malformed case. It just happened to ride along. The day someone adds a new mapper that skips the nil guard, the gap opens silently and no test goes red.
 
 A focused test on the private function makes the contract explicit and durable. It survives whoever calls the function next.
 
@@ -89,7 +88,7 @@ That reframes the whole thing. "Don't test privates" was always a proxy for "don
 
 Test at the narrowest scope where a real decision lives. Branch coverage is the constraint, and the constraint is what carries the developer's intent forward after the developer is gone.
 
-<!-- TODO: Naren - the back half might want a concrete table or the actual mapper.go function list (nz, nzUUID, parseTime, toStatus, toLob, toBrand, toStatusReason) showing which earn a test and which don't. I have that breakdown from our session if you want it in. -->
+<!-- TODO: Naren - the back half might want a concrete table or the actual mapper.go function list (nz, nzUUID, parseTime, toStatus, toCategory, toRegion) showing which earn a test and which don't. I have that breakdown from our session if you want it in. -->
 
 # The part I'm still chewing on
 
