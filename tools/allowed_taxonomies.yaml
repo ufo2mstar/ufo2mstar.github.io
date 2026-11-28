@@ -5,6 +5,7 @@
 
 
 
+
 categories:
   - DeepWorker
   - Guide
@@ -23,22 +24,28 @@ tags:
   - AI
   - Algo
   - Algorithm
+  - Architecture
   - Automation
   - Backups
   - Birthday
   - College
   - Communication
   - Confrontation
+  - Cost
   - CreativeWriting
   - Cricket
   - CS
+  - Customers
   - Dashboard
+  - Data
   - DataStructures
   - DDIA
   - Debate
+  - Debugging
   - DeepWorker
   - Design
   - Determinism
+  - Developer Experience
   - DistributedSystems
   - Economics
   - Education
@@ -56,6 +63,7 @@ tags:
   - Git
   - Google
   - Graph
+  - GraphQL
   - Habits
   - Hackathon
   - Health
@@ -75,25 +83,33 @@ tags:
   - Maths
   - Matlab
   - Memory
+  - Mentorship
   - Mermaid
   - Metrics
+  - Migrations
   - MindMap
   - Montage
   - Morality
   - Movie
+  - Multi-Tenancy
   - Network
   - Nostalgia
+  - Notifications
   - Observability
   - OOP
+  - Operations
   - Opinion
   - Optimization
   - Parenting
   - Perfectionism
+  - Performance
   - Personal
   - Philosophy
   - PIV
   - Politics
+  - Product
   - Production
+  - Program Management
   - Programming
   - Python
   - Reco
@@ -102,12 +118,14 @@ tags:
   - Ruby
   - RubyOnRails
   - Scripting
+  - Security
   - Selenium
   - Shell
   - StoryTime
   - Streaming
   - SVN
   - Systems
+  - Teams
   - Technical
   - Test
   - Testing
